@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>끄적 메모</title>
+<meta name="claude:search" content="A personal short-memo app laid out like a microblog timeline. You write short posts with a character counter, attach a picture, tag them with hashtags, like and pin them, and search by hashtag or text. A profile page has a header image, avatar, name, handle and bio you can edit, with tabs for memos, media and liked memos.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/*
+VOICE: 내 방의 작은 타임라인 — 가볍고 단정하게, 글이 주인공
+IDEA: 한 사람만 쓰는 마이크로블로그. 메모 한 줄이 곧 게시물
+PICTURE: 타임라인 그 자체. 프로필은 헤더 이미지와 큰 프사가 그림
+COLOUR and TYPE: 흰 바탕/밤 먹색, 잉크 검정, 포인트 토마토 #ff5a36, 마음 핑크. Pretendard
+LAYOUT: 넓으면 왼쪽 내비·가운데 600px 피드·오른쪽 해시태그, 폰은 하단 탭바
+*/
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0f11);--ink:light-dark(#111418,#eef0f2);--mute:light-dark(#5f6670,#8d949d);--line:light-dark(#e7e9ec,#25282c);--soft:light-dark(#f4f5f7,#17191c);--hov:light-dark(#f7f8f9,#141619);--acc:#ff5a36;--acc2:light-dark(#fff0ec,#2a1712);--like:#f0386b;--likebg:light-dark(#fde8ee,#2b141b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:none;border:0;padding:0}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+svg.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.app{display:grid;grid-template-columns:76px minmax(0,600px);justify-content:center;min-height:100vh}
+@media(min-width:1020px){.app{grid-template-columns:240px minmax(0,600px) 320px}}
+nav.rail{position:sticky;top:0;height:100vh;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 8px}
+.logo{display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:var(--acc);color:#fff;font-weight:800;font-size:22px;margin-bottom:10px}
+.nb{display:flex;align-items:center;gap:16px;padding:12px;border-radius:999px;font-size:19px;min-height:48px}
+.nb:hover{background:var(--soft)}.nb.on{font-weight:800}.nb.on svg{stroke-width:2.6}
+.nb span{display:none}
+.write{margin-top:12px;width:52px;height:52px;border-radius:50%;background:var(--acc);color:#fff;font-weight:700;display:grid;place-items:center}
+.write span{display:none}.write:hover{filter:brightness(.95)}
+.me{margin-top:auto;display:flex;gap:10px;align-items:center;padding:10px;border-radius:999px}.me:hover{background:var(--soft)}.me div{display:none}
+@media(min-width:1020px){nav.rail{align-items:stretch;padding:14px 20px}.nb span{display:inline}.write{width:100%;border-radius:999px;height:52px}.write span{display:inline}.write svg{display:none}.me div{display:block;line-height:1.25}.logo{margin-left:4px}}
+main{border-inline:1px solid var(--line);min-height:100vh;padding-bottom:80px}
+aside{padding:14px 20px;display:none}
+@media(min-width:1020px){aside{display:block}}
+.box{background:var(--soft);border-radius:16px;margin-bottom:16px;overflow:hidden}
+.box h3{margin:0;padding:14px 16px 6px;font-size:19px}
+.trend{display:block;width:100%;text-align:left;padding:10px 16px}.trend:hover{background:var(--hov)}
+.trend b{display:block}.trend small{color:var(--mute);font-size:13px}
+.top{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top h2{margin:0;padding:12px 16px;font-size:20px;display:flex;align-items:center;gap:20px}
+.top h2 small{display:block;font-size:13px;font-weight:400;color:var(--mute)}
+.back{width:36px;height:36px;border-radius:50%;display:grid;place-items:center}.back:hover{background:var(--soft)}
+.tabs{display:flex}.tabs button{flex:1;padding:14px 4px;color:var(--mute);font-weight:600;position:relative}
+.tabs button:hover{background:var(--hov)}.tabs button.on{color:var(--ink);font-weight:800}
+.tabs button.on::after{content:"";position:absolute;bottom:0;left:50%;translate:-50% 0;width:56px;height:4px;border-radius:4px;background:var(--acc)}
+.av{border-radius:50%;object-fit:cover;background:var(--soft);flex:none;display:block}
+.av.dflt{background:linear-gradient(135deg,#ffb199,#ff5a36)}
+.cmp{display:flex;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.cmp .col{flex:1}
+.cmp textarea{width:100%;border:0;background:none;resize:none;font-size:20px;line-height:1.4;padding:8px 0;outline:none;min-height:56px}
+.cmp textarea::placeholder{color:var(--mute)}
+.cbar{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.ib{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--acc)}.ib:hover{background:var(--acc2)}
+.ring{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mute)}
+.ring.over{color:#e0245e}
+.btn{background:var(--ink);color:var(--bg);font-weight:700;border-radius:999px;padding:0 18px;min-height:40px}
+.btn.acc{background:var(--acc);color:#fff}.btn:disabled{opacity:.45;cursor:default}
+.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}
+.prev{position:relative;margin-top:8px}.prev img{width:100%;max-height:360px;object-fit:cover;border-radius:16px;display:block}
+.prev button{position:absolute;top:8px;left:8px;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;display:grid;place-items:center}
+.post{display:flex;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);position:relative}
+.post:hover{background:var(--hov)}
+.post .col{flex:1}
+.pin{font-size:13px;color:var(--mute);font-weight:700;display:flex;gap:6px;align-items:center;margin:0 0 2px}
+.pin svg{width:15px;height:15px}
+.hd{display:flex;align-items:center;gap:4px;white-space:nowrap;font-size:15px}
+.hd b{overflow:hidden;text-overflow:ellipsis}.hd span{color:var(--mute);overflow:hidden;text-overflow:ellipsis}
+.more{margin-left:auto;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--mute)}.more:hover{background:var(--acc2);color:var(--acc)}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px;margin-top:1px}
+.txt a,.bio a{color:var(--acc);text-decoration:none}.txt a:hover,.bio a:hover{text-decoration:underline}
+.pimg{margin-top:10px;border-radius:16px;border:1px solid var(--line);overflow:hidden;cursor:zoom-in}
+.pimg img{width:100%;max-height:480px;object-fit:cover;display:block}
+.acts{display:flex;gap:28px;margin-top:6px;color:var(--mute);font-size:13px}
+.act{display:flex;align-items:center;gap:4px;min-height:36px;border-radius:999px;padding-right:8px}
+.act .c{width:34px;height:34px;border-radius:50%;display:grid;place-items:center}
+.act svg{width:19px;height:19px}
+.act.lk:hover,.act.lk.on{color:var(--like)}.act.lk:hover .c{background:var(--likebg)}
+.act.lk.on svg{fill:var(--like);stroke:var(--like)}
+.act.pinb:hover{color:var(--acc)}.act.pinb:hover .c{background:var(--acc2)}
+.edited{color:var(--mute);font-size:13px}
+@keyframes pop{0%{transform:scale(1)}40%{transform:scale(1.35)}100%{transform:scale(1)}}
+.pop svg{animation:pop .3s ease}
+@media(prefers-reduced-motion:reduce){.pop svg{animation:none}}
+.menu{position:absolute;right:16px;top:40px;z-index:8;background:var(--bg);border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,.18),0 0 0 1px var(--line);overflow:hidden;min-width:200px}
+.menu button{display:flex;gap:12px;align-items:center;width:100%;padding:12px 16px;font-weight:700;font-size:15px;text-align:left}
+.menu button:hover{background:var(--hov)}.menu .del{color:#e0245e}
+.empty{padding:48px 32px;text-align:center;max-width:420px;margin:auto}
+.empty h3{font-size:28px;line-height:1.15;margin:0 0 8px}.empty p{color:var(--mute);margin:0}
+.hdr{aspect-ratio:3/1;background:linear-gradient(120deg,#ff5a36,#ffb199 60%,#ffd9cc);background-size:cover;background-position:center}
+.prof{padding:12px 16px 0;position:relative}
+.prof .av{width:clamp(84px,22vw,134px);height:clamp(84px,22vw,134px);border:4px solid var(--bg);margin-top:calc(clamp(84px,22vw,134px) / -2 - 12px)}
+.prof .ed{position:absolute;right:16px;top:12px}
+.prof h1{font-size:22px;margin:10px 0 0;line-height:1.2;overflow-wrap:anywhere}
+.prof .hn{color:var(--mute);font-size:15px}
+.bio{margin:12px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15.5px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--mute);font-size:15px;margin-top:10px}
+.meta span{display:flex;align-items:center;gap:4px}.meta svg{width:18px;height:18px}
+.cnt{display:flex;gap:18px;margin:10px 0 4px;font-size:15px;color:var(--mute)}.cnt b{color:var(--ink)}
+.search{padding:8px 16px 10px}
+.sbox{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:999px;padding:0 16px;border:1px solid transparent}
+.sbox:focus-within{border-color:var(--acc);background:var(--bg)}
+.sbox input{flex:1;border:0;background:none;outline:none;min-height:46px;font-size:16px}
+.sbox svg{color:var(--mute)}.sbox:focus-within svg{color:var(--acc)}
+.tagg{display:flex;flex-wrap:wrap;gap:8px;padding:4px 16px 16px;border-bottom:1px solid var(--line)}
+.chip{border:1px solid var(--line);border-radius:999px;padding:6px 14px;min-height:36px;font-weight:600;font-size:15px}
+.chip small{color:var(--mute);font-weight:400;margin-left:4px}.chip:hover{border-color:var(--acc);color:var(--acc)}
+.sec{padding:14px 16px 6px;font-size:20px;font-weight:800;margin:0}
+.media{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:2px}
+.media button{aspect-ratio:1;overflow:hidden}.media img{width:100%;height:100%;object-fit:cover;display:block}
+.tabbar{position:fixed;bottom:0;left:0;right:0;z-index:20;display:none;background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{flex:1;height:54px;display:grid;place-items:center;color:var(--mute)}.tabbar button.on{color:var(--ink)}.tabbar button.on svg{stroke-width:2.6}
+.fab{position:fixed;right:18px;bottom:76px;z-index:21;width:58px;height:58px;border-radius:50%;background:var(--acc);color:#fff;display:none;place-items:center;box-shadow:0 6px 20px rgba(255,90,54,.4)}
+@media(max-width:640px){.app{display:block}nav.rail{display:none}main{border:0}.tabbar{display:flex}.fab{display:grid}}
+.ov{position:fixed;inset:0;z-index:50;background:rgba(10,12,16,.45);display:flex;align-items:flex-start;justify-content:center;padding:5vh 12px;overflow:auto}
+.dlg{background:var(--bg);border-radius:18px;width:min(600px,100%);overflow:hidden}
+.dlg .dh{display:flex;align-items:center;gap:16px;padding:8px 12px;position:sticky;top:0;background:var(--bg);z-index:2}
+.dlg .dh h3{margin:0;font-size:19px;flex:1}
+@media(max-width:640px){.ov{padding:0}.dlg{border-radius:0;min-height:100%}}
+.fld{display:block;margin:14px 16px;border:1px solid var(--line);border-radius:6px;padding:6px 10px 6px}
+.fld:focus-within{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.fld span{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.fld input,.fld textarea{width:100%;border:0;background:none;outline:none;font-size:17px;padding:2px 0;resize:vertical}
+.ehdr{position:relative}.ehdr .hdr{aspect-ratio:3/1}
+.cam{position:absolute;width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.55);color:#fff;display:grid;place-items:center}
+.cam:hover{background:rgba(0,0,0,.7)}
+.eav{position:relative;margin:-44px 0 0 16px;width:96px;height:96px}
+.eav .av{width:96px;height:96px;border:4px solid var(--bg)}.eav .cam{left:26px;top:26px}
+.confirm{padding:24px;max-width:340px}.confirm h3{margin:0 0 6px;font-size:20px}.confirm p{margin:0 0 20px;color:var(--mute)}
+.confirm .btn{width:100%;margin-top:10px;min-height:44px}
+.lb{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.9);display:grid;place-items:center;padding:20px}
+.lb img{max-width:100%;max-height:92vh;border-radius:6px}
+.lb button{position:absolute;top:14px;left:14px;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.15);color:#fff;display:grid;place-items:center}
+.toast{position:fixed;left:50%;bottom:88px;translate:-50% 0;z-index:70;background:var(--acc);color:#fff;padding:10px 18px;border-radius:8px;font-weight:600;font-size:15px;box-shadow:0 4px 16px rgba(0,0,0,.2)}
+.note{font-size:13px;color:var(--mute);padding:8px 16px;border-bottom:1px solid var(--line)}
+.load{padding:40px;text-align:center;color:var(--mute)}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" id="rail" aria-label="메뉴"></nav>
+  <main id="main"><p class="load">불러오는 중…</p></main>
+  <aside id="side"></aside>
+</div>
+<nav class="tabbar" id="tabbar" aria-label="메뉴"></nav>
+<button class="fab" id="fab" aria-label="메모하기"></button>
+<div id="layer"></div>
+<input type="file" id="file" accept="image/*" hidden>
+<script>
+{
+const I={
+home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
+search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
+heart:'<path d="M12 20s-7.5-4.6-9.2-9.3C1.7 7.4 3.8 4.5 7 4.5c2 0 3.4 1.1 5 3 1.6-1.9 3-3 5-3 3.2 0 5.3 2.9 4.2 6.2C19.5 15.4 12 20 12 20z"/>',
+user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.2-4 4.3-6 8-6s6.8 2 8 6"/>',
+img:'<rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/>',
+more:'<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+pin:'<path d="M9 3h6l-1 6 4 4H6l4-4zM12 13v8"/>',
+cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+loc:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+link:'<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+back:'<path d="M19 12H5M11 6l-6 6 6 6"/>',
+x:'<path d="M6 6l12 12M18 6 6 18"/>',
+pen:'<path d="M4 20h4L19 9l-4-4L4 16zM14 6l4 4"/>',
+trash:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+cam:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+plus:'<path d="M12 5v14M5 12h14"/>'};
+const ic=(n,c='')=>`<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true">${I[n]}</svg>`;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=s=>document.querySelector(s);
+const MAX=280,len=s=>[...s].length;
+const TAG=/#([\p{L}\p{N}_]+)/gu;
+const tagsOf=t=>[...new Set([...String(t).matchAll(TAG)].map(m=>m[1].toLowerCase()))];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const safeSrc=u=>typeof u==='string'&&(u.startsWith('data:image/')||u.startsWith('/_blob/')||u.startsWith('blob:'))?u:'';
+
+let profile={name:'나',handle:'me',bio:'',loc:'',web:'',avatar:'',header:'',joined:Date.now()};
+let posts=[],ready=false,mode='local';
+const S={view:'home',ptab:'posts',q:'',menu:null,draft:{text:'',img:''}};
+
+/* ---------- storage ---------- */
+const LK='kkeujeok.v1';
+const local={load(){try{const d=JSON.parse(localStorage.getItem(LK)||'null');if(d){profile={...profile,...d.profile};posts=d.posts||[]}}catch(e){}},
+save(){try{localStorage.setItem(LK,JSON.stringify({profile,posts}))}catch(e){toast('저장 공간이 부족해요. 사진을 줄여보세요')}}};
+let col=null,pdoc=null,assets=null;
+const store={
+  async post(p){if(col){try{await col.doc(p.id).set(p)}catch(e){toast('저장하지 못했어요')}}else local.save()},
+  async del(id){if(col){try{await col.doc(id).delete()}catch(e){toast('삭제하지 못했어요')}}else local.save()},
+  async prof(){if(pdoc){try{await pdoc.set(profile)}catch(e){toast('프로필을 저장하지 못했어요')}}else local.save()}
+};
+async function boot(){
+  const fallback=()=>{if(ready)return;mode='local';local.load();ready=true;render()};
+  if(!window.claude||!claude.use){fallback();return}
+  const t=setTimeout(fallback,12000);
+  try{
+    const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+    if(!db||!user)throw 0;
+    const id=await user.id();
+    assets=await claude.use('assets').catch(()=>null);
+    col=db.collection('data/users/'+id+'/lists/posts');
+    pdoc=db.collection('data/users/'+id).doc('profile');
+    let gotP=false,gotQ=false;
+    const done=()=>{if(gotP&&gotQ&&!ready){clearTimeout(t);mode='db';ready=true;render()}else if(ready&&mode==='db')render()};
+    pdoc.onSnapshot(s=>{if(s.exists)profile={...profile,...s.data()};gotP=true;done()},()=>{clearTimeout(t);col=pdoc=null;fallback()});
+    col.onSnapshot(s=>{posts=s.docs.map(d=>({...d.data(),id:d.id}));gotQ=true;done()},()=>{clearTimeout(t);col=pdoc=null;fallback()});
+  }catch(e){clearTimeout(t);col=pdoc=null;fallback()}
+}
+
+/* ---------- images ---------- */
+function pickImage(){return new Promise(res=>{const f=$('#file');f.value='';f.onchange=()=>res(f.files[0]||null);f.click()})}
+async function shrink(file,maxW,maxH,crop){
+  const url=URL.createObjectURL(file);
+  const im=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=url});
+  let sw=im.width,sh=im.height,sx=0,sy=0;
+  if(crop){const r=maxW/maxH;if(sw/sh>r){const n=sh*r;sx=(sw-n)/2;sw=n}else{const n=sw/r;sy=(sh-n)/2;sh=n}}
+  const k=Math.min(1,maxW/sw,maxH/sh),c=document.createElement('canvas');
+  c.width=Math.round(sw*k);c.height=Math.round(sh*k);
+  c.getContext('2d').drawImage(im,sx,sy,sw,sh,0,0,c.width,c.height);URL.revokeObjectURL(url);
+  if(assets){try{const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.88));const a=await assets.upload(b);return '/_blob/'+a.id}catch(e){}}
+  return c.toDataURL('image/jpeg',mode==='db'?.72:.8);
+}
+async function getImg(kind){
+  const f=await pickImage();if(!f)return '';
+  try{return kind==='avatar'?await shrink(f,400,400,true):kind==='header'?await shrink(f,1500,500,true):await shrink(f,mode==='db'&&!assets?900:1400,mode==='db'&&!assets?900:1400,false)}
+  catch(e){toast('사진을 읽지 못했어요');return ''}
+}
+
+/* ---------- format ---------- */
+function ago(ts){const d=(Date.now()-ts)/1000,dt=new Date(ts),n=new Date();
+  if(d<60)return'방금';if(d<3600)return Math.floor(d/60)+'분';if(d<86400)return Math.floor(d/3600)+'시간';
+  return(dt.getFullYear()!==n.getFullYear()?dt.getFullYear()+'년 ':'')+(dt.getMonth()+1)+'월 '+dt.getDate()+'일'}
+const full=ts=>{const d=new Date(ts);return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 ${d.getHours()<12?'오전':'오후'} ${(d.getHours()%12)||12}:${String(d.getMinutes()).padStart(2,'0')}`};
+function rich(t){
+  let out='',last=0;const re=/(https:\/\/[^\s<]+)|#([\p{L}\p{N}_]+)/gu;let m;
+  while((m=re.exec(t))){out+=esc(t.slice(last,m.index));
+    out+=m[1]?`<a href="${esc(m[1])}" target="_blank" rel="noopener">${esc(m[1].replace(/^https:\/\//,''))}</a>`:`<a href="#" data-tag="${esc(m[2])}">#${esc(m[2])}</a>`;last=re.lastIndex}
+  return out+esc(t.slice(last));
+}
+const avatar=(sz,p=profile)=>{const s=safeSrc(p.avatar);return s?`<img class="av" src="${esc(s)}" width="${sz}" height="${sz}" alt="">`:`<span class="av dflt" style="width:${sz}px;height:${sz}px"></span>`};
+
+/* ---------- views ---------- */
+const NAV=[['home','홈','home'],['explore','탐색','search'],['likes','마음','heart'],['profile','프로필','user']];
+function chrome(){
+  $('#rail').innerHTML=`<div class="logo" aria-hidden="true">끄</div>`+NAV.map(([v,l,i])=>`<button class="nb ${S.view===v?'on':''}" data-go="${v}">${ic(i)}<span>${l}</span></button>`).join('')+
+   `<button class="write" data-compose>${ic('pen')}<span>메모하기</span></button>
+    <button class="me" data-go="profile">${avatar(40)}<div><b>${esc(profile.name)}</b><br><small style="color:var(--mute)">@${esc(profile.handle)}</small></div></button>`;
+  $('#tabbar').innerHTML=NAV.map(([v,l,i])=>`<button class="${S.view===v?'on':''}" data-go="${v}" aria-label="${l}">${ic(i)}</button>`).join('');
+  $('#fab').innerHTML=ic('pen');
+  const tr=trending().slice(0,8);
+  $('#side').innerHTML=`<div class="search" style="padding:0 0 14px"><label class="sbox">${ic('search')}<input id="sideq" placeholder="메모나 #해시태그 검색" value="${esc(S.view==='explore'?S.q:'')}"></label></div>
+   <div class="box"><h3>내 해시태그</h3>${tr.length?tr.map(([t,n])=>`<button class="trend" data-tag="${esc(t)}"><b>#${esc(t)}</b><small>메모 ${n}개</small></button>`).join(''):`<p style="padding:4px 16px 14px;margin:0;color:var(--mute);font-size:15px">메모에 #태그를 붙이면 여기에 모여요</p>`}</div>`;
+}
+function trending(){const c={};posts.forEach(p=>tagsOf(p.text).forEach(t=>c[t]=(c[t]||0)+1));return Object.entries(c).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]))}
+function composer(where){
+  const d=S.draft,n=len(d.text),r=10,C=2*Math.PI*r,f=Math.min(n/MAX,1);
+  return `<div class="cmp" data-where="${where}">${avatar(44)}<div class="col">
+   <textarea class="ta" rows="2" placeholder="무슨 생각을 하고 있나요?" aria-label="메모 내용">${esc(d.text)}</textarea>
+   ${safeSrc(d.img)?`<div class="prev"><img src="${esc(safeSrc(d.img))}" alt=""><button data-rmimg aria-label="사진 빼기">${ic('x')}</button></div>`:''}
+   <div class="cbar"><button class="ib" data-addimg aria-label="사진 추가">${ic('img')}</button>
+    <span class="ring ${n>MAX?'over':''}">${n>MAX-20?MAX-n:''}<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="${r}" fill="none" stroke="var(--line)" stroke-width="2.5"/><circle cx="13" cy="13" r="${r}" fill="none" stroke="${n>MAX?'#e0245e':n>MAX-20?'#f5a623':'var(--acc)'}" stroke-width="2.5" stroke-dasharray="${C*f} ${C}" transform="rotate(-90 13 13)"/></svg></span>
+    <button class="btn acc" data-send ${(!d.text.trim()&&!d.img)||n>MAX?'disabled':''}>게시</button></div></div></div>`;
+}
+function postHTML(p,showPin){
+  const liked=!!p.liked,img=safeSrc(p.img);
+  return `<article class="post" data-id="${esc(p.id)}">${avatar(44)}<div class="col">
+   ${showPin&&p.pinned?`<p class="pin">${ic('pin')}고정된 메모</p>`:''}
+   <div class="hd"><b>${esc(profile.name)}</b><span>@${esc(profile.handle)} · <time title="${esc(full(p.created))}">${esc(ago(p.created))}</time></span>
+    <button class="more" data-menu="${esc(p.id)}" aria-label="더 보기">${ic('more')}</button></div>
+   ${p.text?`<div class="txt">${rich(p.text)}</div>`:''}
+   ${img?`<button class="pimg" data-zoom="${esc(img)}" aria-label="사진 크게 보기"><img src="${esc(img)}" alt="" loading="lazy"></button>`:''}
+   <div class="acts"><button class="act lk ${liked?'on':''}" data-like="${esc(p.id)}" aria-pressed="${liked}" aria-label="마음"><span class="c">${ic('heart')}</span>${liked?'1':''}</button>
+    <button class="act pinb" data-pin="${esc(p.id)}" aria-label="${p.pinned?'고정 해제':'프로필에 고정'}"><span class="c">${ic('pin')}</span>${p.pinned?'고정됨':''}</button>
+    ${p.edited?`<span class="edited" style="align-self:center">수정됨</span>`:''}</div>
+   ${S.menu===p.id?`<div class="menu" role="menu"><button data-pin="${esc(p.id)}">${ic('pin')}${p.pinned?'고정 해제':'프로필에 고정'}</button><button data-edit="${esc(p.id)}">${ic('pen')}수정</button><button class="del" data-del="${esc(p.id)}">${ic('trash')}삭제</button></div>`:''}
+  </div></article>`;
+}
+const byNew=a=>[...a].sort((x,y)=>y.created-x.created);
+const list=(a,pin,emptyH,emptyP)=>a.length?a.map(p=>postHTML(p,pin)).join(''):`<div class="empty"><h3>${emptyH}</h3><p>${emptyP}</p></div>`;
+function filterQ(q){q=q.trim();if(!q)return[];
+  if(q.startsWith('#')){const t=q.slice(1).toLowerCase();return byNew(posts.filter(p=>tagsOf(p.text).includes(t)))}
+  const l=q.toLowerCase();return byNew(posts.filter(p=>p.text.toLowerCase().includes(l)))}
+function view(){
+  const note=mode==='local'?`<div class="note">이 기기 브라우저에만 저장돼요.</div>`:'';
+  if(S.view==='home')return `<div class="top"><h2>홈</h2></div>${note}${composer('home')}${list(byNew(posts),false,'첫 메모를 남겨보세요','떠오른 생각을 짧게 적고 #태그를 붙여두면 나중에 모아볼 수 있어요.')}`;
+  if(S.view==='likes'){const a=posts.filter(p=>p.liked).sort((x,y)=>(y.likedAt||0)-(x.likedAt||0));
+    return `<div class="top"><h2><button class="back" data-go="home" aria-label="뒤로">${ic('back')}</button><span>마음 찍은 메모<small>${a.length}개</small></span></h2></div>${list(a,false,'아직 마음 찍은 메모가 없어요','메모 아래 하트를 누르면 여기에 모여요.')}`}
+  if(S.view==='explore'){const tr=trending(),res=filterQ(S.q);
+    return `<div class="top"><div class="search"><label class="sbox">${ic('search')}<input id="q" type="search" placeholder="메모나 #해시태그 검색" value="${esc(S.q)}" aria-label="검색"></label></div></div>
+     ${S.q.trim()?`<h2 class="sec">${esc(S.q.trim())} <small style="font-weight:400;color:var(--mute);font-size:15px">${res.length}개</small></h2>${list(res,false,'검색 결과가 없어요','다른 단어나 태그로 찾아보세요.')}`:
+     `<h2 class="sec">해시태그</h2>${tr.length?`<div class="tagg">${tr.map(([t,n])=>`<button class="chip" data-tag="${esc(t)}">#${esc(t)}<small>${n}</small></button>`).join('')}</div>`:`<div class="empty"><h3>태그가 아직 없어요</h3><p>메모에 #일기 #아이디어 처럼 붙여보세요.</p></div>`}`}`}
+  const pin=posts.filter(p=>p.pinned).sort((a,b)=>(b.pinnedAt||0)-(a.pinnedAt||0)),rest=byNew(posts.filter(p=>!p.pinned));
+  const liked=posts.filter(p=>p.liked).sort((x,y)=>(y.likedAt||0)-(x.likedAt||0)),media=byNew(posts.filter(p=>safeSrc(p.img)));
+  const hs=safeSrc(profile.header),web=String(profile.web||'').trim(),webU=web?(web.startsWith('http')?web:'https://'+web):'';
+  return `<div class="top"><h2><button class="back" data-go="home" aria-label="뒤로">${ic('back')}</button><span>${esc(profile.name)}<small>메모 ${posts.length}개</small></span></h2></div>
+   <div class="hdr" ${hs?`style="background-image:url('${esc(hs)}')"`:''}></div>
+   <div class="prof">${avatar(134)}<button class="btn ghost ed" data-editprof>프로필 수정</button>
+    <h1>${esc(profile.name)}</h1><div class="hn">@${esc(profile.handle)}</div>
+    ${profile.bio?`<p class="bio">${rich(profile.bio)}</p>`:''}
+    <div class="meta">${profile.loc?`<span>${ic('loc')}${esc(profile.loc)}</span>`:''}${webU.startsWith('https://')?`<span>${ic('link')}<a href="${esc(webU)}" target="_blank" rel="noopener" style="color:var(--acc);text-decoration:none">${esc(web.replace(/^https?:\/\//,''))}</a></span>`:''}
+     <span>${ic('cal')}${new Date(profile.joined).getFullYear()}년 ${new Date(profile.joined).getMonth()+1}월에 시작</span></div>
+    <div class="cnt"><span><b>${posts.length}</b> 메모</span><span><b>${liked.length}</b> 마음</span><span><b>${trending().length}</b> 태그</span></div></div>
+   <div class="tabs" role="tablist">${[['posts','메모'],['media','미디어'],['likes','마음']].map(([k,l])=>`<button role="tab" class="${S.ptab===k?'on':''}" data-ptab="${k}">${l}</button>`).join('')}</div>
+   ${S.ptab==='posts'?list([...pin,...rest],true,'아직 메모가 없어요','첫 메모를 남기면 여기에 쌓여요.'):
+     S.ptab==='likes'?list(liked,false,'마음 찍은 메모가 없어요','하트를 누른 메모가 여기에 모여요.'):
+     media.length?`<div class="media">${media.map(p=>`<button data-zoom="${esc(safeSrc(p.img))}" aria-label="사진 크게 보기"><img src="${esc(safeSrc(p.img))}" alt="" loading="lazy"></button>`).join('')}</div>`:`<div class="empty"><h3>사진이 없어요</h3><p>사진을 붙인 메모가 여기에 모여요.</p></div>`}`;
+}
+function render(){if(!ready)return;chrome();const keep=document.activeElement?.id;$('#main').innerHTML=view();
+  if(keep==='q'){const q=$('#q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
+function go(v){S.view=v;S.menu=null;if(v!=='explore')S.q='';location.hash=v;render();scrollTo(0,0)}
+function openTag(t){S.view='explore';S.q='#'+t;S.menu=null;location.hash='explore';render();scrollTo(0,0)}
+
+/* ---------- actions ---------- */
+function find(id){return posts.find(p=>p.id===id)}
+async function send(d,editId){
+  const text=d.text.trim();if((!text&&!d.img)||len(text)>MAX)return false;
+  let p;if(editId){p={...find(editId),text,img:d.img||'',edited:Date.now()};posts=posts.map(x=>x.id===editId?p:x)}
+  else{p={id:uid(),text,img:d.img||'',created:Date.now(),liked:false,pinned:false};posts=[p,...posts]}
+  render();await store.post(p);return true;
+}
+async function toggle(id,k){const p=find(id);if(!p)return;const n={...p,[k]:!p[k],[k+'At']:p[k]?0:Date.now()};posts=posts.map(x=>x.id===id?n:x);S.menu=null;render();
+  if(k==='liked'&&n.liked)document.querySelector(`[data-like="${CSS.escape(id)}"]`)?.classList.add('pop');await store.post(n)}
+function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.append(t);setTimeout(()=>t.remove(),2400)}
+const layer=$('#layer');
+function close(){layer.innerHTML='';layer.onclick=null}
+function modal(html,wire){layer.innerHTML=`<div class="ov">${html}</div>`;const ov=layer.firstChild;ov.addEventListener('mousedown',e=>{if(e.target===ov)close()});wire(ov)}
+function composeModal(editId){
+  const p=editId?find(editId):null,d={text:p?p.text:'',img:p?p.img:''};
+  const draw=()=>{const saved=S.draft;S.draft=d;const h=composer('modal');S.draft=saved;return h};
+  modal(`<div class="dlg" role="dialog" aria-label="${p?'메모 수정':'새 메모'}"><div class="dh"><button class="back" data-x aria-label="닫기">${ic('x')}</button><h3>${p?'메모 수정':''}</h3></div><div class="mb">${draw()}</div></div>`,ov=>{
+    const re=()=>{const pos=ov.querySelector('.ta').selectionStart;ov.querySelector('.mb').innerHTML=draw();const ta=ov.querySelector('.ta');ta.focus();ta.setSelectionRange(pos,pos);ta.style.height='auto';ta.style.height=ta.scrollHeight+'px';const b=ov.querySelector('[data-send]');if(p)b.textContent='저장'};
+    ov.addEventListener('input',e=>{if(e.target.classList.contains('ta')){d.text=e.target.value;re()}});
+    ov.addEventListener('click',async e=>{
+      if(e.target.closest('[data-x]'))close();
+      else if(e.target.closest('[data-addimg]')){const s=await getImg('post');if(s){d.img=s;re()}}
+      else if(e.target.closest('[data-rmimg]')){d.img='';re()}
+      else if(e.target.closest('[data-send]')){if(await send(d,editId)){close();if(!editId)toast('메모를 남겼어요')}}});
+    ov.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))ov.querySelector('[data-send]')?.click()});
+    re();
+  });
+}
+function confirmDel(id){
+  modal(`<div class="dlg confirm" role="alertdialog"><h3>메모를 삭제할까요?</h3><p>삭제하면 되돌릴 수 없고, 마음 목록과 검색 결과에서도 사라져요.</p>
+   <button class="btn" style="background:#e0245e;color:#fff" data-yes>삭제</button><button class="btn ghost" data-x>취소</button></div>`,ov=>{
+    ov.onclick=async e=>{if(e.target.closest('[data-x]'))close();if(e.target.closest('[data-yes]')){close();posts=posts.filter(p=>p.id!==id);S.menu=null;render();await store.del(id);toast('삭제했어요')}}});
+}
+function editProfile(){
+  const d={...profile};
+  const draw=()=>{const hs=safeSrc(d.header);return `<div class="ehdr"><div class="hdr" ${hs?`style="background-image:url('${esc(hs)}')"`:''}></div>
+     <button class="cam" data-pic="header" style="left:calc(50% - 50px);top:calc(50% - 22px)" aria-label="헤더 사진 바꾸기">${ic('cam')}</button>
+     ${hs?`<button class="cam" data-rm="header" style="left:calc(50% + 6px);top:calc(50% - 22px)" aria-label="헤더 사진 지우기">${ic('x')}</button>`:''}</div>
+    <div class="eav">${avatar(96,d)}<button class="cam" data-pic="avatar" aria-label="프로필 사진 바꾸기">${ic('cam')}</button></div>
+    ${safeSrc(d.avatar)?`<button data-rm="avatar" style="margin:6px 16px 0;color:var(--mute);font-size:13px;min-height:32px">프로필 사진 지우기</button>`:''}
+    ${[['name','이름',50,'input'],['handle','사용자 아이디',15,'input'],['bio','자기소개',160,'textarea'],['loc','위치',30,'input'],['web','웹사이트',100,'input']].map(([k,l,m,t])=>
+     `<label class="fld"><span>${l}<em style="font-style:normal" data-c="${k}">${len(d[k]||'')} / ${m}</em></span>${t==='input'?`<input data-f="${k}" maxlength="${m}" value="${esc(d[k]||'')}">`:`<textarea data-f="${k}" rows="3" maxlength="${m}">${esc(d[k]||'')}</textarea>`}</label>`).join('')}<div style="height:12px"></div>`};
+  modal(`<div class="dlg" role="dialog" aria-label="프로필 수정"><div class="dh"><button class="back" data-x aria-label="닫기">${ic('x')}</button><h3>프로필 수정</h3><button class="btn" data-save>저장</button></div><div class="eb">${draw()}</div></div>`,ov=>{
+    const re=()=>{ov.querySelector('.eb').innerHTML=draw()};
+    ov.addEventListener('input',e=>{const k=e.target.dataset.f;if(!k)return;let v=e.target.value;if(k==='handle'){v=v.replace(/[^A-Za-z0-9_]/g,'');e.target.value=v}d[k]=v;const c=ov.querySelector(`[data-c="${k}"]`);c.textContent=len(v)+' / '+e.target.maxLength});
+    ov.addEventListener('click',async e=>{
+      if(e.target.closest('[data-x]'))close();
+      const pic=e.target.closest('[data-pic]');if(pic){const s=await getImg(pic.dataset.pic);if(s){d[pic.dataset.pic]=s;re()}}
+      const rm=e.target.closest('[data-rm]');if(rm){d[rm.dataset.rm]='';re()}
+      if(e.target.closest('[data-save]')){d.name=d.name.trim()||'나';d.handle=d.handle||'me';profile={...d};close();render();await store.prof();toast('프로필을 저장했어요')}});
+  });
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',async e=>{
+  if(layer.contains(e.target))return;
+  const t=e.target.closest('button,a');
+  if(!t){if(S.menu){S.menu=null;render()}return}
+  const ds=t.dataset;
+  if(ds.go){go(ds.go);return}
+  if(ds.tag!==undefined){e.preventDefault();openTag(ds.tag);return}
+  if(ds.compose!==undefined||t.id==='fab'){composeModal();return}
+  if(ds.menu){S.menu=S.menu===ds.menu?null:ds.menu;render();return}
+  if(ds.like){toggle(ds.like,'liked');return}
+  if(ds.pin){toggle(ds.pin,'pinned');return}
+  if(ds.edit){S.menu=null;render();composeModal(ds.edit);return}
+  if(ds.del){S.menu=null;render();confirmDel(ds.del);return}
+  if(ds.zoom){layer.innerHTML=`<div class="lb"><img src="${esc(safeSrc(ds.zoom))}" alt=""><button aria-label="닫기">${ic('x')}</button></div>`;layer.firstChild.onclick=close;return}
+  if(ds.editprof!==undefined){editProfile();return}
+  if(ds.ptab){S.ptab=ds.ptab;render();return}
+  if(S.menu&&!t.closest('.menu')){S.menu=null;render()}
+  const where=t.closest('.cmp[data-where="home"]');
+  if(where){
+    if(ds.addimg!==undefined){const s=await getImg('post');if(s){S.draft.img=s;render()}}
+    else if(ds.rmimg!==undefined){S.draft.img='';render()}
+    else if(ds.send!==undefined){const d=S.draft;S.draft={text:'',img:''};if(!await send(d))S.draft=d;else toast('메모를 남겼어요')}
+  }
+});
+document.addEventListener('input',e=>{
+  if(layer.contains(e.target))return;
+  if(e.target.id==='q'){S.q=e.target.value;render()}
+  if(e.target.id==='sideq'){S.q=e.target.value;if(S.view!=='explore'){S.view='explore';location.hash='explore'}render();const s=$('#sideq');s.focus();s.setSelectionRange(s.value.length,s.value.length)}
+  const ta=e.target.closest('.cmp[data-where="home"] .ta');
+  if(ta){S.draft.text=ta.value;const pos=ta.selectionStart;render();const n=$('.cmp[data-where="home"] .ta');n.focus();n.setSelectionRange(pos,pos);n.style.height='auto';n.style.height=n.scrollHeight+'px'}
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(layer.innerHTML)close();else if(S.menu){S.menu=null;render()}}
+  if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)&&e.target.closest('.cmp[data-where="home"]'))$('.cmp[data-where="home"] [data-send]')?.click();
+});
+const fromHash=()=>{const h=location.hash.slice(1);if(NAV.some(n=>n[0]===h)&&h!==S.view){S.view=h;S.menu=null;render()}};
+addEventListener('hashchange',fromHash);
+fromHash();
+setInterval(()=>{if(ready&&!layer.innerHTML&&!document.activeElement?.matches('textarea,input'))render()},60000);
+boot();
+}
+</script>
+</body>
+</html>
